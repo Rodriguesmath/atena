@@ -154,11 +154,9 @@ class EnemBanca:
                 if nota_final_comp < nota_bruta:
                     justificativa += f" [Teto INEP aplicado: máx. {teto}]"
 
-            analise = "\n".join(
-                part
-                for part in (comp1.get("analise_critica", ""), comp2.get("analise_critica", ""))
-                if part
-            )
+            analise_1 = comp1.get("analise_critica", "").strip()
+            analise_2 = comp2.get("analise_critica", "").strip()
+            analise = analise_1 if len(analise_1) >= len(analise_2) else analise_2
             competencias_finais.append(
                 {
                     "competencia": num_comp,

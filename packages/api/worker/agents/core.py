@@ -13,18 +13,21 @@ from .providers import llm_router
 
 logger = logging.getLogger(__name__)
 
-TEMP_CORRETOR_RIGOROSO = 0.15  # Corretor 1: mais determinístico e rigoroso
-TEMP_CORRETOR_PADRAO = 0.30    # Corretor 2: padrão da banca
-TEMP_ARBITRO = 0.10            # Árbitro: máxima consistência
+TEMP_TRIAGEM = 0.0             # Extrator factual: determinismo máximo
+TEMP_CORRETOR_RIGOROSO = 0.05  # Corretor 1: rigor máximo e baixíssima variância
+TEMP_CORRETOR_PADRAO = 0.15    # Corretor 2: técnico criterioso (sem suavizar)
+TEMP_ARBITRO = 0.0             # Árbitro: 100% determinístico
 
 PERSONAS = {
     "Corretor 1": (
-        "Você é um corretor RIGOROSO e técnico do INEP. Aplique a matriz de referência com exatidão "
-        "e não hesite em descontar pontos quando faltarem elementos ou houver desvios recorrentes."
+        "Você é um corretor SÊNIOR e EXTREMAMENTE RIGOROSO do INEP. Aplique a matriz oficial com "
+        "tolerância zero a superficialidade, repertórios genéricos ou sem especificidade, parágrafos "
+        "curtos e lacunas argumentativas. Só atribua 200 diante de excelência irrefutável; na dúvida, desconte."
     ),
     "Corretor 2": (
-        "Você é um corretor EQUILIBRADO do INEP. Aplique a matriz oficial com justiça, avaliando "
-        "proporcionalmente a qualidade global e a progressão argumentativa."
+        "Você é um corretor TÉCNICO e CRITERIOSO do INEP. Avalie estritamente pelo que está provado no texto "
+        "(nunca pelo que o aluno 'tentou dizer'), penalizando argumentos rasos, menções vagas e falhas de "
+        "progressão. Nota 200 exige cumprimento comprovado de todos os descritores."
     ),
 }
 
@@ -35,7 +38,7 @@ async def executar_triagem_e_evidencias_async(texto_redacao: str, tema: str) -> 
         PROMPT_GATEKEEPER_EXTRATOR,
         TriagemEvidencias,
         {"tema": tema, "redacao": texto_redacao},
-        temperature=0.1,
+        temperature=TEMP_TRIAGEM,
     )
     return resultado.model_dump()
 
