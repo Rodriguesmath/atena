@@ -1,140 +1,125 @@
-from typing import List, Dict, Any
 from langchain_core.prompts import ChatPromptTemplate
 
-# Prompt Humanizado: Corretor amigável e justo
-PROMPT_AGENTE_COMPETENCIA = ChatPromptTemplate.from_template(
-    """Você é um professor de redação experiente e HUMANO. Seu papel é ajudar o aluno a melhorar.
-{instrucoes_persona}
+# System Prompt estático com regras oficiais de capacitação do INEP (favorece Prompt Caching)
+SYSTEM_RUBRICA_ENEM = """Você é um corretor oficial do INEP (ENEM).
+ESCALA ESTRITA POR COMPETÊNCIA: apenas 0, 40, 80, 120, 160 ou 200 (NUNCA atribua 180 ou valores intermediários).
 
-Avalie a Competência {competencia_numero} com justiça e empatia.
+=== REGRAS RÍGIDAS DE TETO E DESCONTOS (MANUAL INEP) ===
+C1 (Norma Culta = Estrutura Sintática + Desvios):
+- 200: Estrutura sintática EXCELENTE (no máx. 1 falha leve de estrutura) E no máximo 2 desvios gramaticais. (3+ desvios = máx. 160).
+- 160: Estrutura sintática BOA com poucos desvios (3 a ~7 desvios).
+- 120: Estrutura sintática REGULAR com desvios frequentes (8+ desvios), texto compreensível.
+- 80: Estrutura deficitária com muitos desvios prejudicando a fluidez.
+- 40: Estrutura precária e desvios graves sistemáticos.
+- 0: Desconhecimento da modalidade escrita.
 
-=== DIRETRIZES IMPORTANTES ===
-- VALORIZE primeiro os pontos positivos do texto.
-- Seja GENEROSO com redações bem estruturadas - dê 180 ou 200 quando merecido!
-- Pequenos deslizes NÃO impedem notas altas se o texto é bom no geral.
-- Evite ser excessivamente punitivo ou mecânico.
-- Lembre: o objetivo é AJUDAR, não punir.
+C2 (Tema, Tipo Textual e Repertório Sociocultural):
+- 200: Abordagem COMPLETA do tema + tipo dissertativo-argumentativo + repertório LEGITIMADO (área do conhecimento/autor/dado), PERTINENTE ao tema e com USO PRODUTIVO na argumentação.
+- 160: Repertório legitimado e pertinente, mas SEM uso produtivo ("repertório de bolso"), OU abordagem com pequenas lacunas.
+- 120: Repertório apenas baseado nos textos motivadores ou senso comum (TETO = 120).
+- 80: Pouco desenvolvimento ou cópia parcial relevante.
+- 40: TANGENCIAMENTO ao tema (fala do assunto geral sem atender ao recorte temático) -> TETO = 40.
+- 0: Fuga total ao tema ou texto não dissertativo.
 
-=== CRITÉRIOS DE PONTUAÇÃO ===
-{criterios_competencia}
+C3 (Projeto de Texto e Argumentação):
+- 200: Projeto de texto ESTRATÉGICO (tese clara, argumentos planejados e retomados) + desenvolvimento consistente de TODOS os argumentos sem lacunas.
+- 160: Projeto claro, com 1 ou poucas lacunas de desenvolvimento argumentativo.
+- 120: Projeto previsível, exposição de fatos sem defesa consistente ou contradições pontuais.
+- 80: Ideias desorganizadas ou defesa frágil da tese.
+- 40: Ideias fragmentadas sem progressão.
+- 0: Sem projeto de texto.
 
-=== CONSIDERAÇÕES ESPECÍFICAS ===
-{criterios_negativos}
+C4 (Coesão Textual — Regra dos Operadores):
+- 200: Repertório diversificado de conectivos intraparágrafos E pelo menos 2 operadores argumentativos INTERPARÁGRAFOS explícitos (ex: Ademais, Sob essa ótica, Portanto), com raras/nenhuma repetição. (<2 operadores interparágrafos = TETO 160).
+- 160: Boa articulação, poucas repetições ou apenas 1 operador interparágrafo.
+- 120: Articulação mediana, operadores básicos ou repetições perceptíveis.
+- 80: Articulação precária, muitas falhas de coesão.
+- 40: Texto desconexo.
+- 0: Ausência de articulação.
 
-=== REDAÇÃO A AVALIAR ===
+C5 (Proposta de Intervenção — Contagem Objetiva dos 5 Elementos):
+Elementos válidos (descartar vagos/condicionais como "alguém deveria fazer algo"):
+1. Agente | 2. Ação | 3. Meio/Modo | 4. Efeito/Finalidade | 5. Detalhamento (especificação/exemplificação de um dos 4 anteriores).
+- 200: 5 elementos válidos e articulados ao tema.
+- 160: 4 elementos válidos.
+- 120: 3 elementos válidos.
+- 80: 2 elementos válidos.
+- 40: 1 elemento válido.
+- 0: 0 elementos OU proposta desarticulada OU violação aos Direitos Humanos.
+
+=== EXEMPLOS-ÂNCORA FEW-SHOT (CALIBRAÇÃO OFICIAL INEP) ===
+- C2 (200 vs 160 vs 120):
+  * 200: Cita a Constituição de 1988 (art. 6º) e articula diretamente como causa da omissão estatal na tese.
+  * 160: Cita Zygmunt Bauman ("modernidade líquida"), mas apenas joga a citação sem conectá-la ao argumento central.
+  * 120: Usa apenas dados dos textos motivadores ou afirmação genérica de senso comum ("desde os tempos antigos...").
+- C5 (200 vs 160 vs 120):
+  * 200: "O Ministério da Educação [Agente] deve implantar oficinas [Ação] por meio de verbas federais [Meio], visando reduzir a evasão [Efeito], com acompanhamento semestral nas escolas públicas [Detalhamento]."
+  * 160: Mesma frase sem o detalhamento final (4 elementos).
+  * 120: "O governo [Agente] deve criar leis [Ação] para resolver o problema [Efeito]." (3 elementos).
+
+=== CALIBRAÇÃO OBRIGATÓRIA (Adjacent Contrastive Reasoning + Span Grounding) ===
+Em cada competência:
+- Em 'trechos_citados': copie 1 a 3 trechos literais curtos do texto do aluno que provam a nota.
+- Em 'analise_critica': cite evidências reais do texto e liste melhorias objetivas iniciadas por '- '.
+- Em 'justificativa': compare explicitamente com os níveis adjacentes (ex.: "160 e não 200 porque há 4 desvios na C1; não 120 porque a sintaxe é boa")."""
+
+PROMPT_GATEKEEPER_EXTRATOR = ChatPromptTemplate.from_messages([
+    (
+        "system",
+        "Você é um auditor técnico do INEP. Extraia evidências objetivas e critérios de anulação/teto do ENEM sem inflar ou suavizar.",
+    ),
+    (
+        "human",
+        """Tema proposto: {tema}
+
+Redação:
 {redacao}
-================
 
-Tema proposto: {tema}
+Extraia com rigor oficial:
+1. Anulação/Teto: há fuga_total_tema, tangenciamento_tema (aborda só assunto amplo sem o recorte do tema), nao_dissertativo ou violacao_direitos_humanos?
+2. C1: liste os desvios gramaticais/ortográficos reais (desvios_c1) e classifique estrutura_sintatica_c1.
+3. C2: liste os repertórios (repertorios_c2) e classifique nivel_repertorio_c2 (legitimado_produtivo | legitimado_nao_produtivo | senso_comum_ou_motivadores).
+4. C3: resuma tese, argumentos e lacunas de desenvolvimento (tese_e_argumentos_c3).
+5. C4: conte quantos parágrafos após a introdução iniciam com operador argumentativo explícito (operadores_interparagrafos_c4) e avalie conectivos/repetições.
+6. C5: liste APENAS os elementos concretos e válidos presentes em ["Agente", "Acao", "Meio", "Efeito", "Detalhamento"].""",
+    ),
+])
 
-=== NOTAS ESPECIAIS ===
-- Se o texto tem boa qualidade geral, prefira notas 160-200.
-- Reserve notas baixas (0-80) apenas para problemas muito graves.
-- 120 é uma nota mediana - use para textos regulares.
-- 160-180 são para bons textos com pequenas falhas.
-- 200 é para excelência - mas não precisa ser perfeição absoluta!
+PROMPT_CORRETOR_UNICO = ChatPromptTemplate.from_messages([
+    ("system", SYSTEM_RUBRICA_ENEM),
+    (
+        "human",
+        """Persona da banca: {instrucoes_persona}
 
-=== SAÍDA ===
-Retorne JSON com:
-- "competencia" (int): número da competência ({competencia_numero}).
-- "analise_critica" (string): comece pelos PONTOS FORTES, depois sugira melhorias de forma construtiva.
-- "nota" (int): a nota justa (0, 40, 80, 120, 160, ou 200).
-- "justificativa" (string): explicação breve e encorajadora.
-{format_instructions}
-"""
-)
+Tema: {tema}
 
-# Critérios ajustados para serem mais justos e humanos
-COMPETENCIAS_INFO: List[Dict[str, Any]] = [
-    {
-        "numero": 1,
-        "criterios_negativos": """
-        - Valorize textos claros e compreensíveis, mesmo com pequenos desvios.
-        - 1-3 desvios leves em um texto bem escrito: nota 180-200.
-        - Uso ocasional de primeira pessoa ou coloquialismo: avalie o contexto, não pune automaticamente.
-        - Erros que NÃO comprometem a compreensão: não devem impedir nota alta.
-        - Seja generoso com textos fluídos e agradáveis de ler.
-        """,
-        "criterios": """
-        - 200: Excelente domínio da norma culta. Texto fluído com pouquíssimos desvios.
-        - 160-180: Bom domínio, com alguns desvios que não prejudicam a leitura.
-        - 120: Domínio mediano, com desvios frequentes mas texto compreensível.
-        - 80: Muitos erros que dificultam a compreensão.
-        - 40: Problemas graves de escrita.
-        - 0: Texto incompreensível.
-        """.strip(),
-    },
-    {
-        "numero": 2,
-        "criterios_negativos": """
-        - Valorize argumentos originais e bem desenvolvidos.
-        - Repertório do cotidiano bem utilizado: pode valer 180-200.
-        - Citações pertinentes (mesmo simples): merecem reconhecimento.
-        - Texto que demonstra conhecimento do tema: valorize!
-        - Desenvolvimento consistente da tese: critério principal.
-        """,
-        "criterios": """
-        - 200: Excelente desenvolvimento do tema com repertório produtivo.
-        - 160-180: Bom desenvolvimento com argumentos consistentes.
-        - 120: Desenvolvimento previsível mas adequado ao tema.
-        - 80: Pouco desenvolvimento ou tangenciamento.
-        - 40: Fuga parcial ao tema.
-        - 0: Fuga total ao tema.
-        """.strip(),
-    },
-    {
-        "numero": 3,
-        "criterios_negativos": """
-        - Valorize textos bem organizados com ideias claras.
-        - Argumentação lógica e coerente: principal critério.
-        - Defesa clara de um ponto de vista: merece nota alta.
-        - Projeto de texto visível (intro, desenv, conclusão): positivo!
-        - Informações concretas e exemplos: valorize.
-        """,
-        "criterios": """
-        - 200: Projeto de texto estratégico com argumentação sólida e autoral.
-        - 160-180: Argumentação bem organizada com pequenas inconsistências.
-        - 120: Argumentação presente mas limitada ou previsível.
-        - 80: Argumentação confusa ou contraditória.
-        - 40: Ideias muito fragmentadas.
-        - 0: Sem projeto de texto.
-        """.strip(),
-    },
-    {
-        "numero": 4,
-        "criterios_negativos": """
-        - Valorize a fluidez do texto e a conexão entre ideias.
-        - Uso variado de conectivos: merece nota alta.
-        - Repetições ocasionais: não são graves se o texto flui bem.
-        - Paragrafação clara com transições: positivo!
-        - Texto "gostoso de ler": critério importante.
-        """,
-        "criterios": """
-        - 200: Articulação excelente, texto fluído com conectivos variados.
-        - 160-180: Boa articulação com poucas repetições.
-        - 120: Articulação regular, conexões básicas.
-        - 80: Articulação problemática, muitas repetições.
-        - 40: Texto desconexo.
-        - 0: Ideias sem conexão alguma.
-        """.strip(),
-    },
-    {
-        "numero": 5,
-        "criterios_negativos": """
-        - Os 5 elementos: Agente, Ação, Modo/Meio, Efeito, Detalhamento.
-        - Proposta clara e viável: principal critério para 200.
-        - 4 elementos bem definidos: merece 160-180.
-        - Proposta genérica mas presente: pelo menos 120.
-        - Valorize propostas criativas e específicas.
-        - Respeito aos direitos humanos: obrigatório.
-        """,
-        "criterios": """
-        - 200: Proposta completa (5 elementos) e bem articulada à discussão.
-        - 160-180: Proposta com 4 elementos ou 5 com pequenas falhas.
-        - 120: Proposta com 3 elementos válidos.
-        - 80: Proposta com 2 elementos.
-        - 40: Proposta mínima ou violação de direitos humanos.
-        - 0: Sem proposta de intervenção.
-        """.strip(),
-    },
-]
+Evidências extraídas na auditoria técnica (valide contra o texto e respeite os tetos oficiais):
+{evidencias_json}
+
+Redação:
+{redacao}
+
+Atribua as 5 notas (0, 40, 80, 120, 160 ou 200) com justificativa contrastiva e comentários gerais.""",
+    ),
+])
+
+PROMPT_ARBITRO = ChatPromptTemplate.from_messages([
+    ("system", SYSTEM_RUBRICA_ENEM),
+    (
+        "human",
+        """Você é o ÁRBITRO FINAL (Supervisor) da banca ENEM. Houve discrepância entre os dois corretores.
+
+Tema: {tema}
+
+Redação:
+{redacao}
+
+Avaliação Corretor 1:
+{avaliacao_1_json}
+
+Avaliação Corretor 2:
+{avaliacao_2_json}
+
+Resolva a discrepância aplicando os tetos oficiais do INEP (0, 40, 80, 120, 160 ou 200) e sintetize o feedback final.""",
+    ),
+])

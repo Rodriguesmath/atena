@@ -1,38 +1,69 @@
-from worker.banca.rules import verificar_discrepancia, calcular_nota_consolidada, resolver_discrepancia_com_supervisor
+from worker.banca.rules import (
+    EnemBanca,
+    calcular_nota_consolidada,
+    verificar_discrepancia,
+)
 
-def criar_correcao_mock(nota_total, competencias=[120, 120, 120, 120, 120]):
+
+def criar_correcao_mock(nota_total, competencias: list[int] | None = None):
+    if competencias is None:
+        competencias = [nota_total // 5] * 5
     return {
         "nota_final": nota_total,
-        "competencias": [{"nota": n} for n in competencias]
+        "competencias": [
+            {"competencia": idx + 1, "nota": n, "analise_critica": "", "justificativa": ""}
+            for idx, n in enumerate(competencias)
+        ],
     }
 
+
 def test_verificar_discrepancia_nota_total():
-    # Diferença > 100
     c1 = criar_correcao_mock(800)
     c2 = criar_correcao_mock(600)
     assert verificar_discrepancia(c1, c2) is True
 
-    # Diferença <= 100
     c1 = criar_correcao_mock(800)
     c2 = criar_correcao_mock(700)
     assert verificar_discrepancia(c1, c2) is False
+
 
 def test_verificar_discrepancia_competencia():
-    # Diferença > 80 em uma competência
-    c1 = criar_correcao_mock(600, [120, 120, 120, 120, 120])
-    c2 = criar_correcao_mock(600, [120, 120, 120, 120, 40])
-    
-    c1 = criar_correcao_mock(600, [200, 120, 120, 120, 120])
-    c2 = criar_correcao_mock(600, [80, 120, 120, 120, 120]) # Diff 120
+    c1 = criar_correcao_mock(680, [200, 120, 120, 120, 120])
+    c2 = criar_correcao_mock(560, [80, 120, 120, 120, 120])
     assert verificar_discrepancia(c1, c2) is True
-    
+
     c1 = criar_correcao_mock(600, [120, 120, 120, 120, 120])
-    c2 = criar_correcao_mock(600, [120, 120, 120, 120, 120]) # Iguais
+    c2 = criar_correcao_mock(600, [120, 120, 120, 120, 120])
     assert verificar_discrepancia(c1, c2) is False
 
-def test_calcular_nota_consolidada():
-    c1 = criar_correcao_mock(800)
-    c2 = criar_correcao_mock(700)
+
+def test_calcular_nota_consolidada_multiplos_de_20():
+    c1 = criar_correcao_mock(1000, [200, 200, 200, 200, 200])
+    c2 = criar_correcao_mock(800, [160, 160, 160, 160, 160])
     final = calcular_nota_consolidada(c1, c2)
-    # Média: 750
-    assert final["nota_final"] == 750
+    assert final["nota_final"] == 900
+    assert all(comp["nota"] == 180 for comp in final["competencias"])
+
+
+def test_enem_banca_anulacao_e_tetos_inep():
+    banca = EnemBanca()
+    assert banca.verificar_anulacao_deterministica("texto curto") is not None
+
+    c1 = criar_correcao_mock(1000, [200, 200, 200, 200, 200])
+    c2 = criar_correcao_mock(1000, [200, 200, 200, 200, 200])
+    res_tetos = banca.consolidar(
+        c1,
+        c2,
+        {
+            "violacao_direitos_humanos": True,
+            "nivel_repertorio_c2": "senso_comum_ou_motivadores",
+            "operadores_interparagrafos_c4": 1,
+        },
+    )
+    assert res_tetos["competencias"][1]["nota"] == 120  # Teto C2 = 120
+    assert res_tetos["competencias"][3]["nota"] == 160  # Teto C4 = 160
+    assert res_tetos["competencias"][4]["nota"] == 0    # C5 = 0 (DH)
+    assert res_tetos["nota_final"] == 680
+
+    res_c5 = banca.consolidar(c1, c2, {"elementos_c5": ["Agente", "Acao", "Meio"]})
+    assert res_c5["competencias"][4]["nota"] == 120     # 3 elementos = teto 120
