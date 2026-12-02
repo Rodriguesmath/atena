@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "google"
     LLM_MODEL: str = "gemini-2.0-flash"
     GROQ_MODEL: str = "llama-3.3-70b-versatile"
-    MISTRAL_MODEL: str = "mistral-small-latest"
+    MISTRAL_MODEL: str = "mistral-medium-latest"
     OPENROUTER_MODEL: str = "meta-llama/llama-3.3-70b-instruct:free"
     OPENAI_MODEL: str = "gpt-4o-mini"
     PPLX_MODEL: str = "sonar"

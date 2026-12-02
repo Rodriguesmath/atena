@@ -14,8 +14,8 @@ C1 (Norma Culta = Estrutura Sintática + Desvios):
 - 0: Desconhecimento da modalidade escrita.
 
 C2 (Tema, Tipo Textual e Repertório Sociocultural):
-- 200: Abordagem COMPLETA do tema + tipo dissertativo-argumentativo + repertório LEGITIMADO (área do conhecimento/autor/dado), PERTINENTE ao tema e com USO PRODUTIVO na argumentação.
-- 160: Repertório legitimado e pertinente, mas SEM uso produtivo ("repertório de bolso"), OU abordagem com pequenas lacunas.
+- 200: Abordagem COMPLETA do tema + tipo dissertativo-argumentativo + repertório LEGITIMADO, PERTINENTE, ESPECÍFICO e PRODUTIVO (conceito, fato ou dado concreto explicitamente desenvolvido como base do argumento).
+- 160: Repertório legitimado e pertinente, mas vago/superficial, impreciso ou pouco articulado à tese (apenas mencionar uma fonte, autor ou instituição sem especificidade ou sem aprofundamento argumentativo), OU abordagem com pequenas lacunas.
 - 120: Repertório apenas baseado nos textos motivadores ou senso comum (TETO = 120).
 - 80: Pouco desenvolvimento ou cópia parcial relevante.
 - 40: TANGENCIAMENTO ao tema (fala do assunto geral sem atender ao recorte temático) -> TETO = 40.
@@ -75,12 +75,12 @@ PROMPT_GATEKEEPER_EXTRATOR = ChatPromptTemplate.from_messages([
 Redação:
 {redacao}
 
-Extraia com rigor oficial:
-1. Anulação/Teto: há fuga_total_tema, tangenciamento_tema (aborda só assunto amplo sem o recorte do tema), nao_dissertativo ou violacao_direitos_humanos?
-2. C1: liste os desvios gramaticais/ortográficos reais (desvios_c1) e classifique estrutura_sintatica_c1.
-3. C2: liste os repertórios (repertorios_c2) e classifique nivel_repertorio_c2 (legitimado_produtivo | legitimado_nao_produtivo | senso_comum_ou_motivadores).
-4. C3: resuma tese, argumentos e lacunas de desenvolvimento (tese_e_argumentos_c3).
-5. C4: conte quantos parágrafos após a introdução iniciam com operador argumentativo explícito (operadores_interparagrafos_c4) e avalie conectivos/repetições.
+Extraia com rigor oficial (ANTI-ALUCINAÇÃO: NUNCA invente desvios ou palavras ausentes do texto; se não houver desvios reais, retorne desvios_c1 como lista vazia []):
+1. Anulação/Teto: há fuga_total_tema (use True APENAS se o texto não tiver relação alguma com o tema), tangenciamento_tema (aborda só assunto amplo sem o recorte do tema), nao_dissertativo ou violacao_direitos_humanos?
+2. C1: liste APENAS desvios gramaticais/ortográficos comprováveis com trecho literal (desvios_c1) e classifique estrutura_sintatica_c1.
+3. C2: liste os repertórios (repertorios_c2) e avalie se têm especificidade e aprofundamento real na tese (menções vagas, imprecisas ou sem desenvolvimento concreto = legitimado_nao_produtivo; senso comum/motivadores = senso_comum_ou_motivadores).
+4. C3: resuma tese, profundidade dos argumentos e lacunas de desenvolvimento (tese_e_argumentos_c3).
+5. C4: conte quantos parágrafos após a introdução iniciam com operador argumentativo explícito (operadores_interparagrafos_c4) e avalie conectivos/repetições reais.
 6. C5: liste APENAS os elementos concretos e válidos presentes em ["Agente", "Acao", "Meio", "Efeito", "Detalhamento"].""",
     ),
 ])

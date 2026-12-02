@@ -125,11 +125,16 @@ class EnemBanca:
         c2: dict[str, Any],
         triagem: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        if triagem and (triagem.get("fuga_total_tema") or triagem.get("nao_dissertativo")):
-            return _criar_resultado_anulado(triagem.get("motivo_anulacao") or "Fuga ao tema ou tipo não dissertativo.")
-
         comps1 = _ordenar_competencias(c1)
         comps2 = _ordenar_competencias(c2)
+
+        # Anulação total só por consenso da banca (ambos os corretores dão C2 == 0), evitando falso positivo unilateral do Gatekeeper
+        c2_nota_1 = next((c["nota"] for c in comps1 if c.get("competencia") == 2), None)
+        c2_nota_2 = next((c["nota"] for c in comps2 if c.get("competencia") == 2), None)
+        if c2_nota_1 == 0 and c2_nota_2 == 0:
+            motivo = (triagem or {}).get("motivo_anulacao") or "Fuga total ao tema ou texto não dissertativo (consenso da banca)."
+            return _criar_resultado_anulado(motivo)
+
         tetos = _calcular_tetos_inep(triagem)
 
         competencias_finais = []
@@ -178,11 +183,13 @@ class EnemBanca:
         arbitro: dict[str, Any],
         triagem: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        if triagem and (triagem.get("fuga_total_tema") or triagem.get("nao_dissertativo")):
-            return _criar_resultado_anulado(triagem.get("motivo_anulacao") or "Fuga ao tema ou tipo não dissertativo.")
+        comps_arbitro = _ordenar_competencias(arbitro)
+        c2_arbitro = next((c["nota"] for c in comps_arbitro if c.get("competencia") == 2), None)
+        if c2_arbitro == 0:
+            motivo = (triagem or {}).get("motivo_anulacao") or "Fuga total ao tema ou texto não dissertativo (decisão do árbitro)."
+            return _criar_resultado_anulado(motivo)
 
         tetos = _calcular_tetos_inep(triagem)
-        comps_arbitro = _ordenar_competencias(arbitro)
         competencias_finais = []
         for idx, comp in enumerate(comps_arbitro, start=1):
             num_comp = comp.get("competencia", idx)

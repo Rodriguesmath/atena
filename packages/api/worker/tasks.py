@@ -60,15 +60,8 @@ async def _fluxo_correcao_async(
             logger.info("Redação ID %s anulada deterministicamente: %s", redacao_id, motivo_det)
             return
 
-        # Estágio 1: Gatekeeper + Extração de Evidências (1 chamada)
+        # Estágio 1: Gatekeeper + Extração de Evidências (1 chamada — sinaliza, sem veto unilateral)
         triagem = await executar_triagem_e_evidencias_async(redacao.texto_redacao, redacao.tema)
-        if triagem.get("fuga_total_tema") or triagem.get("nao_dissertativo"):
-            motivo = triagem.get("motivo_anulacao") or "Fuga total ao tema ou texto não dissertativo."
-            redacao.resultado_json = _criar_resultado_anulado(motivo)
-            redacao.status = RedacaoStatusEnum.CONCLUIDO
-            db.commit()
-            logger.info("Redação ID %s anulada no Gatekeeper: %s", redacao_id, motivo)
-            return
 
         # Estágio 2: Banca paralela (2 chamadas únicas)
         c1, c2 = await asyncio.gather(

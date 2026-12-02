@@ -67,3 +67,12 @@ def test_enem_banca_anulacao_e_tetos_inep():
 
     res_c5 = banca.consolidar(c1, c2, {"elementos_c5": ["Agente", "Acao", "Meio"]})
     assert res_c5["competencias"][4]["nota"] == 120     # 3 elementos = teto 120
+
+    # Falso positivo do Gatekeeper (fuga_total_tema=True) não anula se banca deu C2 > 0
+    res_fp = banca.consolidar(c1, c2, {"fuga_total_tema": True})
+    assert res_fp["nota_final"] == 1000
+
+    # Consenso da banca (ambos C2 == 0) anula todas as competências
+    c_zero = criar_correcao_mock(600, [160, 0, 160, 160, 120])
+    res_anulada = banca.consolidar(c_zero, c_zero, {"fuga_total_tema": True, "motivo_anulacao": "Fuga ao tema"})
+    assert res_anulada["nota_final"] == 0
