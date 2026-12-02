@@ -8,13 +8,12 @@ python-dotenv
 langchain
 langchain-google-genai
 google-api-core
-google-generativeai
+google-genai
 
 
 gevent
-langchain-openai 
+langchain-openai
 langchain-core
-python-dotenv
 openai
 bcrypt
 python-jose[cryptography]
