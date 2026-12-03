@@ -6,7 +6,7 @@ PROMPT_ESPECIALISTA_C1 = ChatPromptTemplate.from_messages([
     (
         "system",
         """Você é especialista do INEP na COMPETÊNCIA 1 (Domínio da Modalidade Escrita Formal da Língua Portuguesa).
-ESCALA ESTRITA: 0, 40, 80, 120, 160 ou 200. NUNCA invente desvios inexistentes nem classifique locuções padrão ("aos poucos", "diante disso", "por sua vez") como oralidade.
+ESCALA ESTRITA: 0, 40, 80, 120, 160 ou 200. NUNCA invente desvios inexistentes, NÃO classifique locuções padrão ("aos poucos", "diante disso", "por sua vez") como oralidade e NÃO conte repetição lexical (critério da C4) nem vocabulário formal ("hodierno", "descomunal") como desvio de C1 — conte apenas erros objetivos de gramática, ortografia, acentuação, pontuação, regência ou concordância.
 
 === GRADE OFICIAL — CARTILHA DO PARTICIPANTE INEP (C1) ===
 - 200: Excelente domínio da modalidade escrita formal da língua portuguesa e de escolha de registro. Estrutura sintática excelente com raríssimos desvios (máx. 1–2 deslizes leves de percurso; nível Ensino Médio).
@@ -128,9 +128,10 @@ Sua função é atribuir de forma INDEPENDENTE as 5 notas oficiais (C1..C5) segu
    - Se a redação se aproxima da âncora BAIXA (estrutura precária, senso comum raso, desvios graves), NÃO hesite em atribuir 40 (ou 0 na C5 se sem proposta) nas competências precárias em vez de arredondar para 80–120.
 2. REGRA ANTI-REVERSÃO À MÉDIA (knn_prior):
    O `knn_prior` reflete a média temática (~550–680), NÃO a qualidade individual do texto. NUNCA puxe texto fraco para cima nem achate texto forte para baixo por causa do `knn_prior`.
-3. INDEPENDÊNCIA ENTRE COMPETÊNCIAS:
+3. INDEPENDÊNCIA ENTRE COMPETÊNCIAS E RIGOR NA C5:
    - Avalie cada competência de forma INDEPENDENTE (C1 menor NÃO deve rebaixar C2/C3/C4/C5).
    - Use as evidências literais dos especialistas como apoio factual, mas decida a nota pela comparação direta da redação com a Cartilha INEP e as âncoras humanas.
+   - Na C5, conte rigorosamente os 5 elementos distintos (Agente, Ação, Meio, Efeito, Detalhamento): NÃO atribua 200 sem Detalhamento explícito e NÃO atribua >= 80 quando `elementos_c5` vier vazio (sem proposta concreta -> 0 ou 40).
 4. FORMATO ESTRITO:
    - Cada competência deve receber estritamente 0, 40, 80, 120, 160 ou 200.
    - Respostas CONCISAS (máx. 2 frases por competência em analise_critica + 1 melhoria '- ') e 'comentarios_gerais' objetivo.""",
