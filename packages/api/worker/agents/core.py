@@ -33,12 +33,22 @@ async def executar_especialista_competencia_async(
     prompt = PROMPTS_POR_COMPETENCIA[competencia]
     temperatura = TEMPERATURAS_COMPETENCIA[competencia]
 
+    strong_comps = {
+        c.strip() for c in settings.LLM_STRONG_COMPETENCIES.split(",") if c.strip()
+    }
+    model_override = (
+        (settings.LLM_STRONG_MODEL or settings.LLM_RERANKER_MODEL)
+        if str(competencia) in strong_comps
+        else None
+    )
+
     async def _run() -> AvaliacaoEspecialista:
         return await llm_router.ainvoke_structured(
             prompt=prompt,
             schema=AvaliacaoEspecialista,
             payload={"tema": tema, "redacao": texto_redacao},
             temperature=temperatura,
+            model_override=model_override,
         )
 
     if semaphore is not None:

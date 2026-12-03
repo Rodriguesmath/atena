@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     LLM_MODEL: str = "gemini-2.0-flash"
     LLM_RERANKER_MODEL: str | None = None
     LLM_ARBITER_MODEL: str | None = None
+    LLM_STRONG_COMPETENCIES: str = ""
+    LLM_STRONG_MODEL: str | None = None
     ENABLE_ORDINAL_CALIBRATION: bool = True
     GROQ_MODEL: str = "llama-3.3-70b-versatile"
     MISTRAL_MODEL: str = "mistral-medium-latest"
