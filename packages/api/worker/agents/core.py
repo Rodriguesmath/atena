@@ -81,13 +81,23 @@ async def executar_reranking_enem_async(
         if rag_context
         else "Sem âncoras RAG disponíveis; aplique a régua oficial do ENEM."
     )
+    # Passa apenas evidências factuais (sem nota/justificativa/análise que vazam o número do especialista)
+    # para eliminar 100% o Score Anchoring Bias no 2º corretor RAG
+    evidencias_sem_nota = [
+        {
+            "competencia": esp.get("competencia"),
+            "trechos_citados": esp.get("trechos_citados", []),
+            "elementos_c5": esp.get("elementos_c5", []),
+        }
+        for esp in especialistas
+    ]
     resultado = await llm_router.ainvoke_structured(
         prompt=PROMPT_RERANKER_ENEM,
         schema=AvaliacaoBancaCompleta,
         payload={
             "tema": tema,
             "redacao": texto_redacao,
-            "especialistas_json": json.dumps(especialistas, ensure_ascii=False),
+            "especialistas_json": json.dumps(evidencias_sem_nota, ensure_ascii=False),
             "rag_context_json": rag_payload,
         },
         temperature=TEMP_RERANKER,

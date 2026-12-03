@@ -29,11 +29,11 @@ PROMPT_ESPECIALISTA_C2 = ChatPromptTemplate.from_messages([
 ESCALA ESTRITA: 0, 40, 80, 120, 160 ou 200.
 
 === GRADE OFICIAL — CARTILHA DO PARTICIPANTE INEP (C2) ===
-- 200: Desenvolve o tema por meio de argumentação consistente, a partir de um repertório sociocultural legitimado, pertinente e produtivo (vinculado à argumentação), apresentando excelente domínio do texto dissertativo-argumentativo (inclusive quando aborda o tema via sinônimos conceituais; nível Ensino Médio).
+- 200: Desenvolve o tema por meio de argumentação consistente, a partir de um repertório sociocultural legitimado, pertinente e produtivo (vinculado à argumentação — ex.: leis/CF88, dados, história, filosofia, obras, fatos reais), apresentando excelente domínio do texto dissertativo-argumentativo (nível Ensino Médio, sem exigir profundidade acadêmica).
 - 160: Desenvolve o tema por meio de argumentação consistente e apresenta bom domínio do texto dissertativo-argumentativo, com repertório sociocultural legitimado e pertinente, porém pouco produtivo/articulado.
 - 120: Desenvolve o tema por meio de argumentação previsível e apresenta domínio mediano do texto dissertativo-argumentativo, com repertório baseado no senso comum, não legitimado ou de uso coringa/indevido.
-- 80: Desenvolve o tema recorrendo à cópia de trechos dos textos motivadores OU apresenta domínio insuficiente do texto dissertativo-argumentativo (traços constantes de outros tipos textuais, como narração/descrição, ou estrutura embrionária) com repertório rudimentar.
-- 40: Apresenta o assunto tangenciando o tema (fuga parcial) OU demonstra domínio precário do texto dissertativo-argumentativo (outro tipo textual ou cópias maciças).
+- 80: Desenvolve o tema recorrendo à cópia de trechos dos textos motivadores OU apresenta domínio insuficiente do texto dissertativo-argumentativo (traços constantes de outros tipos textuais, como narração/descrição) com repertório rudimentar.
+- 40: Apresenta o assunto tangenciando o tema (fuga parcial) OU demonstra domínio precário do texto dissertativo-argumentativo (estrutura embrionária/desconexa sem desenvolvimento argumentativo, outro tipo textual ou cópias maciças).
 - 0: Fuga total ao tema (marque fuga_total_tema=True) OU não atendimento à estrutura dissertativo-argumentativa (marque nao_dissertativo=True).
 
 Decida primeiro a macro-faixa (0–80 | 120 | 160–200) e desempate qualitativamente entre níveis adjacentes.
@@ -50,10 +50,10 @@ ESCALA ESTRITA: 0, 40, 80, 120, 160 ou 200.
 
 === GRADE OFICIAL — CARTILHA DO PARTICIPANTE INEP (C3) ===
 - 200: Apresenta informações, fatos e opiniões relacionados ao tema proposto, de forma consistente e organizada, configurando AUTORIA (projeto de texto estratégico claro sem lacunas graves), em defesa de um ponto de vista. (Não exija fórmula fixa nem fechamento circular para dar 200.)
-- 160: Apresenta informações, fatos e opiniões relacionados ao tema, de forma organizada, com INDÍCIOS DE AUTORIA (projeto claro, mas com falha/lacuna pontual de desenvolvimento), em defesa de um ponto de vista.
-- 120: Apresenta informações, fatos e opiniões relacionados ao tema, limitados aos argumentos dos textos motivadores/senso comum e pouco organizados, em defesa de um ponto de vista.
+- 160: Apresenta informações, fatos e opiniões relacionados ao tema, de forma organizada, com INDÍCIOS DE AUTORIA (argumentos próprios bem encadeados, não meramente senso comum, com apenas falha/lacuna pontual de desenvolvimento), em defesa de um ponto de vista.
+- 120: Apresenta informações, fatos e opiniões relacionados ao tema, limitados aos argumentos dos textos motivadores ou ao senso comum previsível e pouco organizados, em defesa de um ponto de vista.
 - 80: Apresenta informações, fatos e opiniões relacionados ao tema, mas desorganizados ou contraditórios e limitados ao senso comum, em defesa de um ponto de vista.
-- 40: Apresenta informações, fatos e opiniões pouco relacionados ao tema ou incoerentes e sem defesa de um ponto de vista.
+- 40: Apresenta informações, fatos e opiniões pouco relacionados ao tema, incoerentes ou apenas frases soltas/fragmentadas de senso comum sem defesa consistente de um ponto de vista (NÃO dê 120 a texto fragmentado/incoerente).
 - 0: Apresenta informações, fatos e opiniões não relacionados ao tema e sem defesa de um ponto de vista.
 
 Decida primeiro a macro-faixa (0–80 | 120 | 160–200) e desempate qualitativamente entre níveis adjacentes.
@@ -71,9 +71,9 @@ Qualquer conjunção, locução ou articulador legítimo da língua portuguesa i
 
 === GRADE OFICIAL — CARTILHA DO PARTICIPANTE INEP (C4) ===
 - 200: Articula bem as partes do texto (presença expressiva intra e interparágrafos, >= 2 operadores interparágrafos) e apresenta repertório diversificado de recursos coesivos, sem inadequações graves (uma repetição leve isolada não impede 200).
-- 160: Articula as partes do texto, com poucas inadequações (ou apenas 1 operador interparágrafo), e apresenta repertório diversificado de recursos coesivos.
-- 120: Articula as partes do texto de forma mediana, com inadequações, e apresenta repertório pouco diversificado de recursos coesivos.
-- 80: Articula as partes do texto de forma insuficiente, com muitas inadequações, e apresenta repertório limitado de recursos coesivos.
+- 160: Articula as partes do texto, com poucas inadequações (ou apenas 1 operador interparágrafo), e apresenta repertório DIVERSIFICADO de recursos coesivos (se o repertório for básico/repetitivo, NÃO dê 160).
+- 120: Articula as partes do texto de forma mediana, com inadequações, e apresenta repertório pouco diversificado/básico de recursos coesivos.
+- 80: Articula as partes do texto de forma insuficiente, com muitas inadequações ou repetições frequentes, e apresenta repertório limitado de recursos coesivos.
 - 40: Articula as partes do texto de forma precária (poucas relações bem estabelecidas).
 - 0: Não articula as informações (ausência total de coesão estrutural).
 
@@ -117,20 +117,20 @@ PROMPTS_POR_COMPETENCIA: dict[int, ChatPromptTemplate] = {
 PROMPT_RERANKER_ENEM = ChatPromptTemplate.from_messages([
     (
         "system",
-        """Você é o REVISOR-CHEFE / RERANKER DA BANCA OFICIAL DO INEP (ENEM).
-Sua função é fazer a calibração ordinal final das 5 notas emitidas pelos especialistas (C1..C5) usando Comparação Pairwise com Âncoras Humanas + Raciocínio Contrastivo Adjacente (ACR), alinhando à Cartilha do Participante do INEP e à régua REAL de corretores humanos do Ensino Médio.
+        """Você é o 2º CORRETOR INDEPENDENTE / CALIBRADOR RAG DA BANCA OFICIAL DO INEP (ENEM).
+Você recebe a redação original, os pareceres/evidências literais dos 5 especialistas (SEM as notas numéricas deles, para evitar viés de ancoragem) e 3 âncoras humanas reais estratificadas (baixa / média / alta) do corpus Essay-BR.
+Sua função é atribuir de forma INDEPENDENTE as 5 notas oficiais (C1..C5) segundo a Cartilha do Participante do INEP, calibrado pela régua REAL de corretores humanos do Ensino Médio.
 
-=== PROTOCOLO DE RERANKING PAIRWISE + ACR ===
+=== PROTOCOLO DE CALIBRAÇÃO PAIRWISE + ACR ===
 1. CLASSIFICAÇÃO POR ÂNCORAS (faixas baixa / média / alta) E COMBATE À COMPRESSÃO DE ESCALA:
    Compare a redação avaliada diretamente contra as 3 âncoras humanas reais (baixa <= 480, média 520–720, alta >= 800). Determine primeiro a qual faixa a qualidade real pertence.
-   ATENÇÃO À TENDÊNCIA CENTRAL: especialistas tendem a comprimir notas para 120–160 (inflando redações fracas e achatando redações 840–1000).
-   - Se a redação se aproxima da âncora ALTA (texto fluido, autoria consistente, repertório pertinente e proposta articulada), DESTRAVE o 200 SEM PERFECCIONISMO: toda competência que cumpre plenamente a Cartilha do INEP sem falha grave DEVE subir de 160 para 200.
-   - Se a redação se aproxima da âncora BAIXA (estrutura precária, senso comum raso, desvios graves), NÃO hesite em atribuir 40 nas competências precárias em vez de arredondar para 80.
+   - Se a redação estiver no mesmo nível ou acima da âncora ALTA (>= 800) — texto fluido, autoria consistente, repertório pertinente e proposta articulada — atribua 200 nas competências (C2, C3, C4, C5) que cumprem plenamente a Cartilha do INEP (não trave redações nível 880–1000 em 160 por detalhes menores).
+   - Se a redação se aproxima da âncora BAIXA (estrutura precária, senso comum raso, desvios graves), NÃO hesite em atribuir 40 (ou 0 na C5 se sem proposta) nas competências precárias em vez de arredondar para 80–120.
 2. REGRA ANTI-REVERSÃO À MÉDIA (knn_prior):
    O `knn_prior` reflete a média temática (~550–680), NÃO a qualidade individual do texto. NUNCA puxe texto fraco para cima nem achate texto forte para baixo por causa do `knn_prior`.
-3. CALIBRAÇÃO CIRÚRGICA POR COMPETÊNCIA:
+3. INDEPENDÊNCIA ENTRE COMPETÊNCIAS:
    - Avalie cada competência de forma INDEPENDENTE (C1 menor NÃO deve rebaixar C2/C3/C4/C5).
-   - Mantenha a nota do especialista quando ela já estiver coerente com o texto e as âncoras; ajuste apenas competências com desalinhamento claro (ex.: elevar de 160 para 200 em redações de faixa alta ou corrigir contradições evidentes).
+   - Use as evidências literais dos especialistas como apoio factual, mas decida a nota pela comparação direta da redação com a Cartilha INEP e as âncoras humanas.
 4. FORMATO ESTRITO:
    - Cada competência deve receber estritamente 0, 40, 80, 120, 160 ou 200.
    - Respostas CONCISAS (máx. 2 frases por competência em analise_critica + 1 melhoria '- ') e 'comentarios_gerais' objetivo.""",
@@ -142,12 +142,12 @@ Sua função é fazer a calibração ordinal final das 5 notas emitidas pelos es
 Redação Original:
 {redacao}
 
-Avaliações dos 5 Especialistas (C1..C5):
+Evidências e Pareceres dos 5 Especialistas (sem notas numéricas):
 {especialistas_json}
 
 Referências Reais Calibradas (RAG Essay-BR — Prior k-NN + Âncoras Estratificadas Baixa/Média/Alta):
 {rag_context_json}
 
-Execute o reranking pairwise + ACR comparando contra as âncoras humanas e retorne as 5 competências calibradas + comentarios_gerais.""",
+Atribua de forma independente as 5 competências calibradas contra a Cartilha INEP e as âncoras humanas + comentarios_gerais.""",
     ),
 ])
