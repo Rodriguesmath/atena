@@ -102,6 +102,30 @@ class TriagemEvidencias(BaseModel):
     )
 
 
+class AvaliacaoEspecialista(BaseModel):
+    competencia: Literal[1, 2, 3, 4, 5] = Field(description="Número da competência (1 a 5)")
+    nota: NotaCompetenciaEnem = Field(description="Nota oficial ENEM: 0, 40, 80, 120, 160 ou 200")
+    confianca: Literal["alta", "media", "baixa"] = Field(description="Nível de confiança na nota atribuída")
+    trechos_citados: list[str] = Field(
+        default_factory=list,
+        description="1 a 3 trechos literais curtos da redação que comprovam a nota",
+    )
+    analise_critica: str = Field(
+        description="Pontos fortes, evidências literais e melhorias acionáveis iniciadas por '- '."
+    )
+    justificativa: str = Field(
+        description="Raciocínio contrastivo de fronteira (por que esta nota e não a adjacente)."
+    )
+    fuga_total_tema: bool = Field(default=False, description="Usado na C2: True apenas se fugir totalmente ao tema")
+    nao_dissertativo: bool = Field(default=False, description="Usado na C2: True apenas se não for dissertativo")
+    violacao_direitos_humanos: bool = Field(
+        default=False, description="Usado na C5: True apenas se a proposta violar direitos humanos"
+    )
+    elementos_c5: list[Literal["Agente", "Acao", "Meio", "Efeito", "Detalhamento"]] = Field(
+        default_factory=list, description="Usado na C5: elementos válidos presentes na proposta"
+    )
+
+
 class AvaliacaoBancaCompleta(BaseModel):
     competencias: list[AvaliacaoCompetencia] = Field(min_length=5, max_length=5)
     comentarios_gerais: str = Field(description="Feedback geral curto e construtivo para o aluno")

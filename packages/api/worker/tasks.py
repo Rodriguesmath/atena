@@ -1,12 +1,11 @@
 import asyncio
-import json
 import logging
 
 from agents.core import (
-    executar_arbitragem_async,
-    executar_avaliacao_corretor_async,
-    executar_triagem_e_evidencias_async,
+    executar_banca_especialistas_async,
+    executar_reranking_enem_async,
 )
+from agents.rag import buscar_contexto_rag
 from banca.rules import _criar_resultado_anulado, get_banca
 from celery_app import celery_app
 from sqlalchemy.orm import Session
@@ -14,20 +13,6 @@ from sqlalchemy.orm import Session
 from shared.models import Redacao, SessionLocal
 
 logger = logging.getLogger(__name__)
-
-
-async def _executar_banca_ou_cache(
-    nome_corretor: str,
-    cache_json: str | None,
-    texto_redacao: str,
-    tema: str,
-    evidencias: dict,
-):
-    if cache_json:
-        logger.info("Pulando %s (já existe).", nome_corretor)
-        return json.loads(cache_json)
-    logger.info("Executando %s...", nome_corretor)
-    return await executar_avaliacao_corretor_async(nome_corretor, texto_redacao, tema, evidencias)
 
 
 async def _fluxo_correcao_async(
@@ -60,25 +45,35 @@ async def _fluxo_correcao_async(
             logger.info("Redação ID %s anulada deterministicamente: %s", redacao_id, motivo_det)
             return
 
-        # Estágio 1: Gatekeeper + Extração de Evidências (1 chamada — sinaliza, sem veto unilateral)
-        triagem = await executar_triagem_e_evidencias_async(redacao.texto_redacao, redacao.tema)
+        # Estágio 1: 5 Especialistas (C1..C5) + busca RAG pgvector (em paralelo)
+        especialistas, rag_context = await asyncio.gather(
+            executar_banca_especialistas_async(redacao.texto_redacao, redacao.tema),
+            asyncio.to_thread(buscar_contexto_rag, db, redacao.tema, redacao.texto_redacao),
+        )
+        avaliacao_especialistas = {
+            "competencias": especialistas,
+            "nota_final": sum(c["nota"] for c in especialistas),
+            "id_corretor": "Especialistas C1-C5",
+        }
 
-        # Estágio 2: Banca paralela (2 chamadas únicas)
-        c1, c2 = await asyncio.gather(
-            _executar_banca_ou_cache("Corretor 1", correcao_1_json, redacao.texto_redacao, redacao.tema, triagem),
-            _executar_banca_ou_cache("Corretor 2", correcao_2_json, redacao.texto_redacao, redacao.tema, triagem),
+        # Extrai flags críticas de C2 e C5 para travas determinísticas
+        comp_c2 = next((c for c in especialistas if c["competencia"] == 2), {})
+        comp_c5 = next((c for c in especialistas if c["competencia"] == 5), {})
+        triagem = {
+            "fuga_total_tema": bool(comp_c2.get("fuga_total_tema")),
+            "nao_dissertativo": bool(comp_c2.get("nao_dissertativo")),
+            "violacao_direitos_humanos": bool(comp_c5.get("violacao_direitos_humanos")),
+        }
+
+        # Estágio 2: Reranker / Calibrador Ordinal ENEM com âncoras RAG (1 chamada)
+        reranked = await executar_reranking_enem_async(
+            redacao.texto_redacao, redacao.tema, especialistas, rag_context=rag_context
         )
 
-        # Estágio 3 & 4: Consolidação ENEM ou Árbitro Contextual (0 ou 1 chamada)
-        if not banca.verificar_discrepancia(c1, c2):
-            resultado_final = banca.consolidar(c1, c2, triagem)
-        else:
-            arbitro = (
-                json.loads(correcao_supervisor_json)
-                if correcao_supervisor_json
-                else await executar_arbitragem_async(redacao.texto_redacao, redacao.tema, c1, c2)
-            )
-            resultado_final = banca.aplicar_arbitragem(c1, c2, arbitro, triagem)
+        # Estágio 3: Consolidação em 2 corretores (Especialistas C1-C5 + Reranker Pairwise RAG)
+        # Média em múltiplos de 20 conforme espelho oficial do ENEM
+        resultado_final = banca.consolidar(avaliacao_especialistas, reranked, triagem)
+        resultado_final["fonte_resultado"] = "Banca ENEM (5 Especialistas + Reranker Pairwise RAG)"
 
         redacao.resultado_json = resultado_final
         redacao.status = RedacaoStatusEnum.CONCLUIDO

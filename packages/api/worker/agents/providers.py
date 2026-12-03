@@ -111,7 +111,7 @@ class GoogleGeminiProvider:
             model=self.model,
             temperature=temperature,
             google_api_key=self.api_key,
-            max_output_tokens=2048,
+            max_output_tokens=4096,
             timeout=60.0,
             model_kwargs=kwargs,
         )
@@ -142,7 +142,7 @@ class OpenAICompatibleProvider:
             "model": self.model,
             "temperature": temperature,
             "api_key": self.api_key,
-            "max_tokens": 2048,
+            "max_tokens": 4096,
             "timeout": 60.0,
         }
         if self.base_url:

@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:15
+    image: pgvector/pgvector:pg15
     container_name: postgres_db
     restart: unless-stopped
     mem_limit: 512m
@@ -84,13 +84,15 @@ services:
       dockerfile: worker/Dockerfile
     container_name: celery_worker
     restart: unless-stopped
-    mem_limit: 768m
+    mem_limit: 1024m
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
-    command: celery -A celery_app.celery_app worker --loglevel=info -Q correcoes,celery --max-tasks-per-child=50 --max-memory-per-child=350000
+    command: celery -A celery_app.celery_app worker --loglevel=info -Q correcoes,celery --concurrency=2 --max-tasks-per-child=50 --max-memory-per-child=400000
+    volumes:
+      - fastembed_cache:/home/appuser/.cache
     environment:
       - DATABASE_URL=${DATABASE_URL}
       - SECRET_KEY=${SECRET_KEY}
@@ -114,3 +116,4 @@ services:
 
 volumes:
   postgres_data:
+  fastembed_cache:

@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     LLM_FALLBACK_ORDER: str = "google,groq,mistral,openrouter,openai,perplexity"
     CIRCUIT_BREAKER_THRESHOLD: int = 3
     CIRCUIT_BREAKER_RECOVERY_SEC: int = 60
+    LLM_MAX_CONCURRENCY: int = 2
 
     model_config = SettingsConfigDict(case_sensitive=True, env_file=".env")
 

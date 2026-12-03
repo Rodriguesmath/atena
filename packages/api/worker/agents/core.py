@@ -1,96 +1,108 @@
+import asyncio
 import json
 import logging
 from typing import Any
 
-from shared.schemas import AvaliacaoBancaCompleta, TriagemEvidencias
+from shared.config import settings
+from shared.schemas import AvaliacaoBancaCompleta, AvaliacaoEspecialista
 
-from .prompts import (
-    PROMPT_ARBITRO,
-    PROMPT_CORRETOR_UNICO,
-    PROMPT_GATEKEEPER_EXTRATOR,
-)
+from .prompts import PROMPT_RERANKER_ENEM, PROMPTS_POR_COMPETENCIA
 from .providers import llm_router
 
 logger = logging.getLogger(__name__)
 
-TEMP_TRIAGEM = 0.0             # Extrator factual: determinismo máximo
-TEMP_CORRETOR_RIGOROSO = 0.05  # Corretor 1: rigor máximo e baixíssima variância
-TEMP_CORRETOR_PADRAO = 0.15    # Corretor 2: técnico criterioso (sem suavizar)
-TEMP_ARBITRO = 0.0             # Árbitro: 100% determinístico
-
-PERSONAS = {
-    "Corretor 1": (
-        "Você é um corretor SÊNIOR e EXTREMAMENTE RIGOROSO do INEP. Aplique a matriz oficial com "
-        "tolerância zero a superficialidade, repertórios genéricos ou sem especificidade, parágrafos "
-        "curtos e lacunas argumentativas. Só atribua 200 diante de excelência irrefutável; na dúvida, desconte."
-    ),
-    "Corretor 2": (
-        "Você é um corretor TÉCNICO e CRITERIOSO do INEP. Avalie estritamente pelo que está provado no texto "
-        "(nunca pelo que o aluno 'tentou dizer'), penalizando argumentos rasos, menções vagas e falhas de "
-        "progressão. Nota 200 exige cumprimento comprovado de todos os descritores."
-    ),
+# Temperaturas individuais por competência (calibradas pela natureza cognitiva de cada competência)
+TEMPERATURAS_COMPETENCIA: dict[int, float] = {
+    1: 0.0,   # C1 (Norma Culta): determinística
+    2: 0.05,  # C2 (Tema e Repertório): leve flexibilidade semântica
+    3: 0.05,  # C3 (Projeto de Texto e Argumentação): leve flexibilidade semântica
+    4: 0.0,   # C4 (Coesão): determinística
+    5: 0.0,   # C5 (Proposta de Intervenção): determinística
 }
+TEMP_RERANKER = 0.0  # Reranker/Calibrador: máxima estabilidade ordinal
 
 
-async def executar_triagem_e_evidencias_async(texto_redacao: str, tema: str) -> dict[str, Any]:
-    """Estágio 1: Gatekeeper de anulação + extração factual de evidências (1 chamada)."""
-    resultado = await llm_router.ainvoke_structured(
-        PROMPT_GATEKEEPER_EXTRATOR,
-        TriagemEvidencias,
-        {"tema": tema, "redacao": texto_redacao},
-        temperature=TEMP_TRIAGEM,
-    )
-    return resultado.model_dump()
-
-
-async def executar_avaliacao_corretor_async(
-    id_corretor: str,
+async def executar_especialista_competencia_async(
+    competencia: int,
     texto_redacao: str,
     tema: str,
-    evidencias: dict[str, Any],
+    semaphore: asyncio.Semaphore | None = None,
 ) -> dict[str, Any]:
-    """Estágio 2: Avalia todas as 5 competências em 1 única chamada estruturada."""
-    persona = PERSONAS.get(id_corretor, PERSONAS["Corretor 2"])
-    temperatura = TEMP_CORRETOR_RIGOROSO if id_corretor == "Corretor 1" else TEMP_CORRETOR_PADRAO
+    """Avalia uma única competência com prompt cirúrgico e temperatura dedicada."""
+    prompt = PROMPTS_POR_COMPETENCIA[competencia]
+    temperatura = TEMPERATURAS_COMPETENCIA[competencia]
 
-    resultado = await llm_router.ainvoke_structured(
-        PROMPT_CORRETOR_UNICO,
-        AvaliacaoBancaCompleta,
-        {
-            "instrucoes_persona": persona,
-            "tema": tema,
-            "evidencias_json": json.dumps(evidencias, ensure_ascii=False),
-            "redacao": texto_redacao,
-        },
-        temperature=temperatura,
-    )
+    async def _run() -> AvaliacaoEspecialista:
+        return await llm_router.ainvoke_structured(
+            prompt=prompt,
+            schema=AvaliacaoEspecialista,
+            payload={"tema": tema, "redacao": texto_redacao},
+            temperature=temperatura,
+        )
+
+    if semaphore is not None:
+        async with semaphore:
+            resultado = await _run()
+    else:
+        resultado = await _run()
+
     data = resultado.model_dump()
-    data["competencias"].sort(key=lambda c: c["competencia"])
-    data["nota_final"] = sum(c["nota"] for c in data["competencias"])
-    data["id_corretor"] = id_corretor
+    data["competencia"] = competencia
+    # Trava determinística de Direitos Humanos na C5
+    if competencia == 5 and data.get("violacao_direitos_humanos"):
+        data["nota"] = 0
     return data
 
 
-async def executar_arbitragem_async(
+async def executar_banca_especialistas_async(
     texto_redacao: str,
     tema: str,
-    avaliacao_1: dict[str, Any],
-    avaliacao_2: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Dispara os 5 especialistas (C1..C5) em paralelo controlado por Semáforo."""
+    semaphore = asyncio.Semaphore(max(1, settings.LLM_MAX_CONCURRENCY))
+    resultados = await asyncio.gather(
+        *(
+            executar_especialista_competencia_async(comp, texto_redacao, tema, semaphore)
+            for comp in range(1, 6)
+        )
+    )
+    return sorted(resultados, key=lambda item: item["competencia"])
+
+
+async def executar_reranking_enem_async(
+    texto_redacao: str,
+    tema: str,
+    especialistas: list[dict[str, Any]],
+    rag_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Estágio 4 (condicional): Árbitro contextual resolve discrepâncias entre Corretor 1 e 2."""
+    """Reranker/Calibrador holístico: calibra C1..C5 contra a régua real do ENEM com RAG."""
+    rag_payload = (
+        json.dumps(rag_context, ensure_ascii=False)
+        if rag_context
+        else "Sem âncoras RAG disponíveis; aplique a régua oficial do ENEM."
+    )
     resultado = await llm_router.ainvoke_structured(
-        PROMPT_ARBITRO,
-        AvaliacaoBancaCompleta,
-        {
+        prompt=PROMPT_RERANKER_ENEM,
+        schema=AvaliacaoBancaCompleta,
+        payload={
             "tema": tema,
             "redacao": texto_redacao,
-            "avaliacao_1_json": json.dumps(avaliacao_1, ensure_ascii=False),
-            "avaliacao_2_json": json.dumps(avaliacao_2, ensure_ascii=False),
+            "especialistas_json": json.dumps(especialistas, ensure_ascii=False),
+            "rag_context_json": rag_payload,
         },
-        temperature=TEMP_ARBITRO,
+        temperature=TEMP_RERANKER,
     )
     data = resultado.model_dump()
     data["competencias"].sort(key=lambda c: c["competencia"])
+
+    # Trava determinística anti-varredura negativa: impede o Reranker de derrubar >=3 competências em bloco
+    esp_by_c = {e["competencia"]: e["nota"] for e in especialistas}
+    esp_total = sum(esp_by_c.values())
+    dropped = [c for c in data["competencias"] if c["nota"] < esp_by_c.get(c["competencia"], c["nota"])]
+    if esp_total >= 480 and len(dropped) >= 3:
+        for comp in dropped:
+            comp["nota"] = esp_by_c[comp["competencia"]]
+
     data["nota_final"] = sum(c["nota"] for c in data["competencias"])
-    data["id_corretor"] = "Arbitro"
+    data["id_corretor"] = "Reranker ENEM"
     return data

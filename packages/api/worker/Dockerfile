@@ -9,7 +9,7 @@ COPY requirements.txt .
 RUN pip install --upgrade pip setuptools wheel
 RUN pip install --no-cache-dir -r requirements.txt
 
-RUN useradd -m appuser
+RUN useradd -m appuser && mkdir -p /home/appuser/.cache && chown -R appuser:appuser /home/appuser/.cache
 USER appuser
 
 COPY --chown=appuser:appuser ./shared /app/shared
