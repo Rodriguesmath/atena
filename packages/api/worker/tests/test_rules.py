@@ -98,3 +98,9 @@ def test_calibracao_ordinal_monotonica_preserva_invariantes():
     assert res["nota_final"] == sum(c["nota"] for c in res["competencias"])
     assert res["nota_final"] > 800
     assert res["competencias"][4]["nota"] == 160
+
+    # Acoplamento oficial INEP: tangenciamento (C2 <= 40) limita C3 a no máximo 80
+    c_tang = criar_correcao_mock(560, [120, 40, 160, 120, 120])
+    res_tang = banca.consolidar(c_tang, c_tang)
+    assert res_tang["competencias"][2]["nota"] == 80
+    assert res_tang["nota_final"] == sum(c["nota"] for c in res_tang["competencias"])

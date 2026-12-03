@@ -28,6 +28,11 @@ PROMPT_ESPECIALISTA_C2 = ChatPromptTemplate.from_messages([
         """Você é especialista do INEP na COMPETÊNCIA 2 (Compreensão da Proposta, Estrutura Dissertativo-Argumentativa e Repertório Sociocultural).
 ESCALA ESTRITA: 0, 40, 80, 120, 160 ou 200.
 
+=== DECOMPOSIÇÃO OBRIGATÓRIA EM 3 SUB-EIXOS ANTES DA NOTA (RMTS / INEP) ===
+1. Recorte Temático: o texto aborda TODOS os núcleos conceituais do tema ou só o assunto amplo genérico? (Se falar apenas do assunto amplo sem o recorte específico do tema = TANGENCIAMENTO → nota MÁXIMA 40!)
+2. Estrutura Dissertativo-Argumentativa: possui tese, desenvolvimento argumentativo e conclusão?
+3. Repertório Sociocultural: senso comum/motivadores (<= 120) | legitimado e pertinente, mas pouco produtivo (160) | legitimado, pertinente e produtivo/articulado à tese (200).
+
 === GRADE OFICIAL — CARTILHA DO PARTICIPANTE INEP (C2) ===
 - 200: Desenvolve o tema por meio de argumentação consistente, a partir de um repertório sociocultural legitimado, pertinente e produtivo (vinculado à argumentação — ex.: leis/CF88, dados, história, filosofia, obras, fatos reais), apresentando excelente domínio do texto dissertativo-argumentativo (nível Ensino Médio, sem exigir profundidade acadêmica).
 - 160: Desenvolve o tema por meio de argumentação consistente e apresenta bom domínio do texto dissertativo-argumentativo, com repertório sociocultural legitimado e pertinente, porém pouco produtivo/articulado.
@@ -47,6 +52,13 @@ PROMPT_ESPECIALISTA_C3 = ChatPromptTemplate.from_messages([
         "system",
         """Você é especialista do INEP na COMPETÊNCIA 3 (Selecionar, Relacionar, Organizar e Interpretar Informações, Fatos, Opiniões e Argumentos em Defesa de um Ponto de Vista).
 ESCALA ESTRITA: 0, 40, 80, 120, 160 ou 200.
+
+=== CHECKLIST DE ARGUMENTAÇÃO ANTES DA NOTA (TRATES / INEP) ===
+Verifique 4 pontos objetivos antes de pontuar:
+1. Tese explícita na introdução?
+2. Warrant (justificativa): cada argumento explica POR QUÊ a evidência comprova a tese (ou só joga afirmações/senso comum)?
+3. Progressão do projeto de texto: parágrafos desenvolvem sub-argumentos distintos sem repetição circular ou contradição?
+4. Aderência ao recorte do tema: se o texto tangencia o tema (fala só do assunto geral sem defender ponto de vista sobre o recorte), a nota de C3 fica limitada a 40–80 (NÃO dê 120 por fluência gramatical).
 
 === GRADE OFICIAL — CARTILHA DO PARTICIPANTE INEP (C3) ===
 - 200: Apresenta informações, fatos e opiniões relacionados ao tema proposto, de forma consistente e organizada, configurando AUTORIA (projeto de texto estratégico claro sem lacunas graves), em defesa de um ponto de vista (nível Ensino Médio; NÃO exija fórmula fixa nem profundidade acadêmica para dar 200).
@@ -89,7 +101,8 @@ PROMPT_ESPECIALISTA_C5 = ChatPromptTemplate.from_messages([
         """Você é especialista do INEP na COMPETÊNCIA 5 (Proposta de Intervenção para o Problema Abordado, Respeitando os Direitos Humanos).
 ESCALA ESTRITA: 0, 40, 80, 120, 160 ou 200.
 Os 5 elementos oficiais da proposta mais completa (preencha elementos_c5 com valores distintos):
-1. Agente (quem executa — INCLUI agentes institucionais ou coletivos como "o governo", "o Estado", "os pais", "a sociedade", "os cidadãos", "as escolas", "a mídia", "as pessoas"; só é nulo se indeterminado como "alguém"), 2. Acao (o que fazer — INCLUI medidas/recomendações concretas como "devem fiscalizar", "precisa garantir", "é fundamental dialogar", mesmo sem formato engessado), 3. Meio (como fazer: "por meio de", "mediante", "via", "através de"), 4. Efeito (finalidade: "a fim de", "para que", "para diminuir/combater"), 5. Detalhamento (explicação, exemplo, aposto ou desdobramento sobre um dos 4 elementos).
+1. Agente (quem executa — INCLUI agentes institucionais ou coletivos como "o governo", "o Estado", "os pais", "a sociedade", "os cidadãos", "as escolas", "a mídia", "as pessoas"; só é nulo se indeterminado como "alguém"), 2. Acao (o que fazer — INCLUI medidas/recomendações concretas como "devem fiscalizar", "precisa garantir", "é fundamental dialogar", mesmo sem formato engessado), 3. Meio (instrumento/modo EXPLÍCITO: "por meio de", "mediante", "via", "através de" — NUNCA conte a própria Ação novamente como Meio), 4. Efeito (finalidade explícita: "a fim de", "para que", "para diminuir/combater"), 5. Detalhamento (informação extra — aposto, exemplo, explicação ou desdobramento de um dos 4 elementos — NUNCA conte mero adjetivo genérico como "boas leis" ou "medidas eficazes" como Detalhamento).
+REGRA ANTI-DUPLA-CONTAGEM: cada item em `elementos_c5` deve corresponder a um trecho textual DISTINTO (nunca reutilize o mesmo trecho para dois elementos).
 ATENÇÃO (PORTÃO 0 vs 40):
 - Dê 40 se houver QUALQUER sugestão vaga/reflexiva de solução, desejo de mudança ou apelo ("é preciso mudar", "devemos refletir", "cabe à sociedade buscar soluções") OU 1 elemento válido.
 - Dê 0 SOMENTE na ausência ABSOLUTA de qualquer sugestão de solução/mudança até o fim do texto (texto 100% diagnóstico/descritivo), fuga total ao tema ou violação de Direitos Humanos.
@@ -135,7 +148,8 @@ Sua função é atribuir de forma INDEPENDENTE as 5 notas oficiais (C1..C5) segu
 3. INDEPENDÊNCIA ENTRE COMPETÊNCIAS E RIGOR NA C5:
    - Avalie cada competência de forma INDEPENDENTE (C1 menor NÃO deve rebaixar C2/C3/C4/C5).
    - Use as evidências literais dos especialistas como apoio factual, mas decida a nota pela comparação direta da redação com a Cartilha INEP e as âncoras humanas.
-   - Na C5, conte diretamente no texto os 5 elementos distintos (Agente — incluindo governo/pais/sociedade/cidadãos/escolas —, Ação — incluindo recomendações concretas com "devem/precisam/é fundamental" —, Meio, Efeito e Detalhamento): NÃO atribua 200 sem Detalhamento explícito; dê 40 (e NÃO 0) se houver recomendação vaga/reflexiva ou 1 elemento; dê 0 apenas se ausência absoluta de solução.
+   - Na C5, conte diretamente no texto os 5 elementos distintos (Agente — incluindo governo/pais/sociedade/cidadãos/escolas —, Ação — incluindo recomendações concretas com "devem/precisam/é fundamental" —, Meio com instrumento explícito distinto da Ação, Efeito e Detalhamento real — não mero adjetivo): NÃO atribua 200 sem Detalhamento explícito; dê 40 (e NÃO 0) se houver recomendação vaga/reflexiva ou 1 elemento; dê 0 apenas se ausência absoluta de solução.
+   - Na C2/C3, cheque se o texto ataca o RECORTE específico do tema (não apenas o assunto amplo): se houver tangenciamento (C2=40), mantenha C3 <= 80 mesmo que a gramática seja boa.
 4. FORMATO ESTRITO:
    - Cada competência deve receber estritamente 0, 40, 80, 120, 160 ou 200.
    - Respostas CONCISAS (máx. 2 frases por competência em analise_critica + 1 melhoria '- ') e 'comentarios_gerais' objetivo.""",

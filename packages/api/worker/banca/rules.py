@@ -189,6 +189,13 @@ class EnemBanca:
                 }
             )
 
+        # Acoplamento oficial INEP (TAPO): tangenciamento consolidado (C2 <= 40) limita C3 a no máximo 80
+        comp_c2_final = next((c for c in competencias_finais if c["competencia"] == 2), None)
+        comp_c3_final = next((c for c in competencias_finais if c["competencia"] == 3), None)
+        if comp_c2_final and comp_c3_final and comp_c2_final["nota"] <= 40 and comp_c3_final["nota"] > 80:
+            comp_c3_final["nota"] = 80
+            comp_c3_final["justificativa"] += " [Acoplamento INEP C2<=40: teto C3=80]"
+
         return {
             "competencias": competencias_finais,
             "nota_final": sum(c["nota"] for c in competencias_finais),
