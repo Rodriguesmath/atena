@@ -10,6 +10,7 @@ from banca.rules import _criar_resultado_anulado, get_banca
 from celery_app import celery_app
 from sqlalchemy.orm import Session
 
+from shared.config import settings
 from shared.models import Redacao, SessionLocal
 
 logger = logging.getLogger(__name__)
@@ -71,8 +72,13 @@ async def _fluxo_correcao_async(
         )
 
         # Estágio 3: Consolidação em 2 corretores (Especialistas C1-C5 + Reranker Pairwise RAG)
-        # Média em múltiplos de 20 conforme espelho oficial do ENEM
-        resultado_final = banca.consolidar(avaliacao_especialistas, reranked, triagem)
+        # Média em múltiplos de 20 conforme espelho oficial do ENEM + calibração ordinal C1-C4
+        resultado_final = banca.consolidar(
+            avaliacao_especialistas,
+            reranked,
+            triagem,
+            calibrar_escala=settings.ENABLE_ORDINAL_CALIBRATION,
+        )
         resultado_final["fonte_resultado"] = "Banca ENEM (5 Especialistas + Reranker Pairwise RAG)"
 
         redacao.resultado_json = resultado_final

@@ -117,6 +117,7 @@ async def executar_reranking_enem_async(
             "rag_context_json": rag_payload,
         },
         temperature=TEMP_RERANKER,
+        model_override=settings.LLM_RERANKER_MODEL,
     )
     data = resultado.model_dump()
     data["competencias"].sort(key=lambda c: c["competencia"])

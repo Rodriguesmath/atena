@@ -1,6 +1,7 @@
 from worker.banca.rules import (
     EnemBanca,
     calcular_nota_consolidada,
+    calibrar_nota_competencia,
     verificar_discrepancia,
 )
 
@@ -76,3 +77,24 @@ def test_enem_banca_anulacao_e_tetos_inep():
     c_zero = criar_correcao_mock(600, [160, 0, 160, 160, 120])
     res_anulada = banca.consolidar(c_zero, c_zero, {"fuga_total_tema": True, "motivo_anulacao": "Fuga ao tema"})
     assert res_anulada["nota_final"] == 0
+
+
+def test_calibracao_ordinal_monotonica_preserva_invariantes():
+    # Preserva 0, C5 intacta, múltiplos de 20 e monotonia
+    for comp in range(1, 6):
+        assert calibrar_nota_competencia(comp, 0) == 0
+        seq = [calibrar_nota_competencia(comp, n) for n in range(0, 201, 20)]
+        assert seq == sorted(seq)
+        assert all(v % 20 == 0 and 0 <= v <= 200 for v in seq)
+
+    # C5 nunca é alterada
+    for n in range(0, 201, 20):
+        assert calibrar_nota_competencia(5, n) == n
+
+    # Descomprime extremos em C1..C4 e mantém soma == nota_final
+    banca = EnemBanca()
+    c_alto = criar_correcao_mock(800, [160, 160, 160, 160, 160])
+    res = banca.consolidar(c_alto, c_alto, calibrar_escala=True)
+    assert res["nota_final"] == sum(c["nota"] for c in res["competencias"])
+    assert res["nota_final"] > 800
+    assert res["competencias"][4]["nota"] == 160

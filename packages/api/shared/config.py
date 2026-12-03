@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     PPLX_API_KEY: str | None = None
     LLM_PROVIDER: str = "google"
     LLM_MODEL: str = "gemini-2.0-flash"
+    LLM_RERANKER_MODEL: str | None = None
+    ENABLE_ORDINAL_CALIBRATION: bool = True
     GROQ_MODEL: str = "llama-3.3-70b-versatile"
     MISTRAL_MODEL: str = "mistral-medium-latest"
     OPENROUTER_MODEL: str = "meta-llama/llama-3.3-70b-instruct:free"

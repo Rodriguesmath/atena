@@ -8,10 +8,29 @@ MIN_LINHAS_REDACAO = 7
 MIN_PALAVRAS_REDACAO = 50
 
 
+# Calibração pós-hoc monotônica (location-scale) para descomprimir extremos (40 e 200)
+# em C1..C4 (ajustada em 100 redações de treino USP/ENEM; C5 preservada intacta).
+_CALIBRACAO_ORDINAL_C1_C4: dict[int, tuple[float, float]] = {
+    1: (1.249, -18.4),
+    2: (1.272, -34.3),
+    3: (1.221, -27.3),
+    4: (1.164, -11.2),
+}
+
+
 def arredondar_nota_enem(nota: float) -> int:
     """Arredonda a média final da competência para múltiplos de 20 (0..200) conforme espelho do ENEM."""
     valores_validos = list(range(0, 201, 20))
     return min(valores_validos, key=lambda x: abs(x - nota))
+
+
+def calibrar_nota_competencia(competencia: int, nota: int) -> int:
+    """Aplica calibração monotônica pós-hoc em C1..C4 (preserva 0, múltiplos de 20 e C5)."""
+    if nota <= 0 or competencia not in _CALIBRACAO_ORDINAL_C1_C4:
+        return nota
+    slope, intercept = _CALIBRACAO_ORDINAL_C1_C4[competencia]
+    ajustada = max(0.0, min(200.0, slope * nota + intercept))
+    return arredondar_nota_enem(ajustada)
 
 
 def _ordenar_competencias(avaliacao: dict[str, Any]) -> list[dict[str, Any]]:
@@ -75,6 +94,7 @@ class BancaStrategy(Protocol):
         c1: dict[str, Any],
         c2: dict[str, Any],
         triagem: dict[str, Any] | None = None,
+        calibrar_escala: bool = False,
     ) -> dict[str, Any]: ...
 
     def aplicar_arbitragem(
@@ -124,6 +144,7 @@ class EnemBanca:
         c1: dict[str, Any],
         c2: dict[str, Any],
         triagem: dict[str, Any] | None = None,
+        calibrar_escala: bool = False,
     ) -> dict[str, Any]:
         comps1 = _ordenar_competencias(c1)
         comps2 = _ordenar_competencias(c2)
@@ -142,6 +163,8 @@ class EnemBanca:
             num_comp = comp1.get("competencia", idx)
             teto = tetos.get(num_comp, 200)
             nota_bruta = arredondar_nota_enem((comp1["nota"] + comp2["nota"]) / 2)
+            if calibrar_escala:
+                nota_bruta = calibrar_nota_competencia(num_comp, nota_bruta)
             nota_final_comp = min(nota_bruta, teto)
 
             if num_comp == 5 and teto == 0 and triagem and triagem.get("violacao_direitos_humanos"):

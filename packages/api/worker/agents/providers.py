@@ -85,7 +85,12 @@ class LLMProviderStrategy(Protocol):
 
     def is_configured(self) -> bool: ...
 
-    def build_chat_model(self, temperature: float, json_mode: bool) -> BaseChatModel: ...
+    def build_chat_model(
+        self,
+        temperature: float,
+        json_mode: bool,
+        model_override: str | None = None,
+    ) -> BaseChatModel: ...
 
 
 class GoogleGeminiProvider:
@@ -100,7 +105,12 @@ class GoogleGeminiProvider:
     def is_configured(self) -> bool:
         return bool(self.api_key and self.api_key.strip())
 
-    def build_chat_model(self, temperature: float, json_mode: bool = True) -> BaseChatModel:
+    def build_chat_model(
+        self,
+        temperature: float,
+        json_mode: bool = True,
+        model_override: str | None = None,
+    ) -> BaseChatModel:
         from langchain_google_genai import ChatGoogleGenerativeAI
 
         kwargs: dict[str, Any] = {}
@@ -110,7 +120,7 @@ class GoogleGeminiProvider:
         is_vertex_express = bool(self.api_key and self.api_key.strip().startswith("AQ."))
 
         return ChatGoogleGenerativeAI(
-            model=self.model,
+            model=model_override or self.model,
             temperature=temperature,
             google_api_key=self.api_key,
             vertexai=is_vertex_express,
@@ -138,11 +148,16 @@ class OpenAICompatibleProvider:
     def is_configured(self) -> bool:
         return bool(self.api_key and self.api_key.strip())
 
-    def build_chat_model(self, temperature: float, json_mode: bool = True) -> BaseChatModel:
+    def build_chat_model(
+        self,
+        temperature: float,
+        json_mode: bool = True,
+        model_override: str | None = None,
+    ) -> BaseChatModel:
         from langchain_openai import ChatOpenAI
 
         kwargs: dict[str, Any] = {
-            "model": self.model,
+            "model": model_override or self.model,
             "temperature": temperature,
             "api_key": self.api_key,
             "max_tokens": 4096,
@@ -313,6 +328,7 @@ class ResilientLLMRouter:
         payload: dict[str, Any],
         temperature: float = 0.2,
         max_attempts_per_provider: int = 2,
+        model_override: str | None = None,
     ) -> T:
         if max_attempts_per_provider < 1:
             raise ValueError("max_attempts_per_provider deve ser >= 1.")
@@ -336,7 +352,15 @@ class ResilientLLMRouter:
 
             for attempt in range(max_attempts_per_provider):
                 try:
-                    llm = provider.build_chat_model(temperature=temperature, json_mode=True)
+                    llm = (
+                        provider.build_chat_model(
+                            temperature=temperature,
+                            json_mode=True,
+                            model_override=model_override,
+                        )
+                        if model_override
+                        else provider.build_chat_model(temperature=temperature, json_mode=True)
+                    )
                     structured_llm = llm.with_structured_output(schema)
                     chain = prompt | structured_llm
                     resultado = await chain.ainvoke(payload)
