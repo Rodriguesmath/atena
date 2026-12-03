@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import re
 from typing import Any
 
 from shared.config import settings
@@ -69,6 +70,19 @@ async def executar_banca_especialistas_async(
     return sorted(resultados, key=lambda item: item["competencia"])
 
 
+def _extrair_metricas_superficie(texto_redacao: str) -> dict[str, int | float]:
+    """Extrai métricas objetivas de superfície (0ms) para reduzir compressão de escala."""
+    paragrafos = [p.strip() for p in texto_redacao.splitlines() if p.strip()]
+    palavras = re.findall(r"\b\w+\b", texto_redacao)
+    n_palavras = len(palavras)
+    n_paragrafos = len(paragrafos)
+    return {
+        "n_palavras": n_palavras,
+        "n_paragrafos": n_paragrafos,
+        "media_palavras_paragrafo": round(n_palavras / max(1, n_paragrafos), 1),
+    }
+
+
 async def executar_reranking_enem_async(
     texto_redacao: str,
     tema: str,
@@ -76,11 +90,13 @@ async def executar_reranking_enem_async(
     rag_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Reranker/Calibrador holístico: calibra C1..C5 contra a régua real do ENEM com RAG."""
-    rag_payload = (
-        json.dumps(rag_context, ensure_ascii=False)
+    metricas_texto = _extrair_metricas_superficie(texto_redacao)
+    rag_com_metricas: dict[str, Any] = (
+        {**rag_context, "metricas_texto": metricas_texto}
         if rag_context
-        else "Sem âncoras RAG disponíveis; aplique a régua oficial do ENEM."
+        else {"metricas_texto": metricas_texto}
     )
+    rag_payload = json.dumps(rag_com_metricas, ensure_ascii=False)
     # Passa apenas evidências factuais (sem nota/justificativa/análise que vazam o número do especialista)
     # para eliminar 100% o Score Anchoring Bias no 2º corretor RAG
     evidencias_sem_nota = [

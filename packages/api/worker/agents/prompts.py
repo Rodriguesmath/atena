@@ -90,7 +90,10 @@ PROMPT_ESPECIALISTA_C5 = ChatPromptTemplate.from_messages([
 ESCALA ESTRITA: 0, 40, 80, 120, 160 ou 200.
 Os 5 elementos oficiais da proposta mais completa (preencha elementos_c5 com valores distintos):
 1. Agente (quem executa — INCLUI agentes institucionais ou coletivos como "o governo", "o Estado", "os pais", "a sociedade", "os cidadãos", "as escolas", "a mídia", "as pessoas"; só é nulo se indeterminado como "alguém"), 2. Acao (o que fazer — INCLUI medidas/recomendações concretas como "devem fiscalizar", "precisa garantir", "é fundamental dialogar", mesmo sem formato engessado), 3. Meio (como fazer: "por meio de", "mediante", "via", "através de"), 4. Efeito (finalidade: "a fim de", "para que", "para diminuir/combater"), 5. Detalhamento (explicação, exemplo, aposto ou desdobramento sobre um dos 4 elementos).
-ATENÇÃO: NÃO atribua 0 se houver proposta parcial ou recomendação com Agente/Ação/Efeito no texto; conte cada elemento válido presente (1=40, 2=80, 3=120, 4=160, 5=200). Nota 0 SOMENTE se não houver nenhuma medida/solução sugerida, se for desconectada do tema ou se violar Direitos Humanos.
+ATENÇÃO (PORTÃO 0 vs 40):
+- Dê 40 se houver QUALQUER sugestão vaga/reflexiva de solução, desejo de mudança ou apelo ("é preciso mudar", "devemos refletir", "cabe à sociedade buscar soluções") OU 1 elemento válido.
+- Dê 0 SOMENTE na ausência ABSOLUTA de qualquer sugestão de solução/mudança até o fim do texto (texto 100% diagnóstico/descritivo), fuga total ao tema ou violação de Direitos Humanos.
+- Para propostas concretas (mesmo informais), conte cada elemento válido presente (2=80, 3=120, 4=160, 5=200).
 
 === GRADE OFICIAL — CARTILHA DO PARTICIPANTE INEP (C5) ===
 - 200: Elabora muito bem proposta de intervenção, detalhada, relacionada ao tema e articulada à discussão desenvolvida no texto (5 elementos válidos, respeitando Direitos Humanos).
@@ -125,14 +128,14 @@ Sua função é atribuir de forma INDEPENDENTE as 5 notas oficiais (C1..C5) segu
 === PROTOCOLO DE CALIBRAÇÃO PAIRWISE + ACR ===
 1. CLASSIFICAÇÃO POR ÂNCORAS (faixas baixa / média / alta) E COMBATE À COMPRESSÃO DE ESCALA:
    Compare a redação avaliada diretamente contra as 3 âncoras humanas reais (baixa <= 480, média 520–720, alta >= 800). Determine primeiro a qual faixa a qualidade real pertence.
-   - Se a redação estiver no mesmo nível ou acima da âncora ALTA (>= 800) — texto fluido, autoria consistente, repertório pertinente e proposta articulada — atribua 200 nas competências (C1, C2, C3, C4, C5) que cumprem plenamente a Cartilha do INEP (não trave redações nível 760–1000 em 120/160 por detalhes menores).
-   - Se a redação se aproxima da âncora BAIXA (<= 480: texto curto, estrutura embrionária/precária, tangente, senso comum raso ou desvios graves), atribua 40 em C2/C3 e 40–80 em C1/C4 (e 0 na C5 se sem proposta) em vez de inflar para 80–120.
+   - DESBLOQUEIO DO EXTREMO SUPERIOR (200): Se a redação estiver no nível da âncora ALTA (>= 800), com `metricas_texto.n_palavras >= 250` e `n_paragrafos >= 3`, texto fluido (raros desvios) e argumentação própria, USE 200 nas competências (C1, C2, C3, C4, C5) que cumprem a Cartilha INEP — corretores humanos atribuem 200 com frequência em textos 840–1000; NÃO trave C1/C2/C3 em 160 por perfeccionismo.
+   - DESBLOQUEIO DO EXTREMO INFERIOR (40): Se `metricas_texto.n_palavras < 160` ou `n_paragrafos <= 2` ou texto embrionário/tangente próximo à âncora BAIXA (<= 480), atribua 40 em C2/C3 e 40–80 em C1/C4 (NÃO infle para 120).
 2. REGRA ANTI-REVERSÃO À MÉDIA (knn_prior):
    O `knn_prior` reflete a média temática (~550–680), NÃO a qualidade individual do texto. NUNCA puxe texto fraco para cima nem achate texto forte para baixo por causa do `knn_prior`.
 3. INDEPENDÊNCIA ENTRE COMPETÊNCIAS E RIGOR NA C5:
    - Avalie cada competência de forma INDEPENDENTE (C1 menor NÃO deve rebaixar C2/C3/C4/C5).
    - Use as evidências literais dos especialistas como apoio factual, mas decida a nota pela comparação direta da redação com a Cartilha INEP e as âncoras humanas.
-   - Na C5, conte diretamente no texto os 5 elementos distintos (Agente — incluindo governo/pais/sociedade/cidadãos/escolas —, Ação — incluindo recomendações concretas com "devem/precisam/é fundamental" —, Meio, Efeito e Detalhamento): NÃO atribua 200 sem Detalhamento explícito e só atribua 0 se não houver nenhuma medida/solução sugerida.
+   - Na C5, conte diretamente no texto os 5 elementos distintos (Agente — incluindo governo/pais/sociedade/cidadãos/escolas —, Ação — incluindo recomendações concretas com "devem/precisam/é fundamental" —, Meio, Efeito e Detalhamento): NÃO atribua 200 sem Detalhamento explícito; dê 40 (e NÃO 0) se houver recomendação vaga/reflexiva ou 1 elemento; dê 0 apenas se ausência absoluta de solução.
 4. FORMATO ESTRITO:
    - Cada competência deve receber estritamente 0, 40, 80, 120, 160 ou 200.
    - Respostas CONCISAS (máx. 2 frases por competência em analise_critica + 1 melhoria '- ') e 'comentarios_gerais' objetivo.""",
