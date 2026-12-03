@@ -104,3 +104,9 @@ def test_calibracao_ordinal_monotonica_preserva_invariantes():
     res_tang = banca.consolidar(c_tang, c_tang)
     assert res_tang["competencias"][2]["nota"] == 80
     assert res_tang["nota_final"] == sum(c["nota"] for c in res_tang["competencias"])
+
+    # Arbitragem condicional com calibração ordinal e acoplamento C2<=40
+    res_arb = banca.aplicar_arbitragem(c_alto, c_tang, c_tang, calibrar_escala=True)
+    assert res_arb["competencias"][2]["nota"] <= 80
+    assert res_arb["nota_final"] == sum(c["nota"] for c in res_arb["competencias"])
+    assert len(res_arb["detalhes"]) == 3

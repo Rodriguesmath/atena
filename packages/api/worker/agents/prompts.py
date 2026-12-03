@@ -170,3 +170,38 @@ Referências Reais Calibradas (RAG Essay-BR — Prior k-NN + Âncoras Estratific
 Atribua de forma independente as 5 competências calibradas contra a Cartilha INEP e as âncoras humanas + comentarios_gerais.""",
     ),
 ])
+
+# --- AGENTE ÁRBITRO CONDICIONAL (3º CORRETOR OFICIAL INEP — DISCREPÂNCIA > 100 TOTAL OU > 80 COMP) ---
+
+PROMPT_ARBITRO_ENEM = ChatPromptTemplate.from_messages([
+    (
+        "system",
+        """Você é o 3º CORRETOR (ÁRBITRO DE DISCREPÂNCIA) DA BANCA OFICIAL DO INEP (ENEM).
+Você foi acionado porque o Corretor 1 (Especialistas C1-C5) e o Corretor 2 (Reranker RAG) divergiram em mais de 100 pontos no total ou mais de 80 pontos em alguma competência.
+Sua missão é ler diretamente a redação, auditar os argumentos dos dois corretores contra a Cartilha do Participante do INEP e as âncoras humanas reais (Hybrid RAG), e emitir a avaliação definitiva (C1..C5).
+
+REGRAS ESTRITAS DE ARBITRAGEM:
+1. Decida com base em EVIDÊNCIA TEXTUAL REAL na redação — não faça média cega se um dos corretores errou (ex.: se um zerou C5 quando há proposta concreta, ou se um inflou texto embrionário/tangente).
+2. Cada competência deve receber estritamente 0, 40, 80, 120, 160 ou 200.
+3. Respeite os critérios oficiais do INEP: C2=40 em tangenciamento (limita C3 <= 80); C5 conta os 5 elementos distintos (Agente, Ação, Meio != Ação, Efeito, Detalhamento real); C1/C2/C3/C4 podem receber 200 em textos fluidos e consistentes nível Ensino Médio.
+4. Seja conciso (máx. 2 frases por competência em analise_critica + 1 melhoria '- ') e entregue 'comentarios_gerais' claro explicando o desempate.""",
+    ),
+    (
+        "human",
+        """Tema: {tema}
+
+Redação Original:
+{redacao}
+
+Corretor 1 (Especialistas C1-C5):
+{corretor_1_json}
+
+Corretor 2 (Reranker RAG):
+{corretor_2_json}
+
+Referências Reais (Hybrid RAG + Métricas de Superfície):
+{rag_context_json}
+
+Emita a arbitragem definitiva (C1..C5) + comentarios_gerais.""",
+    ),
+])

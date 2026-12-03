@@ -103,6 +103,7 @@ class BancaStrategy(Protocol):
         c2: dict[str, Any],
         arbitro: dict[str, Any],
         triagem: dict[str, Any] | None = None,
+        calibrar_escala: bool = False,
     ) -> dict[str, Any]: ...
 
 
@@ -210,6 +211,7 @@ class EnemBanca:
         c2: dict[str, Any],
         arbitro: dict[str, Any],
         triagem: dict[str, Any] | None = None,
+        calibrar_escala: bool = False,
     ) -> dict[str, Any]:
         comps_arbitro = _ordenar_competencias(arbitro)
         c2_arbitro = next((c["nota"] for c in comps_arbitro if c.get("competencia") == 2), None)
@@ -222,7 +224,8 @@ class EnemBanca:
         for idx, comp in enumerate(comps_arbitro, start=1):
             num_comp = comp.get("competencia", idx)
             teto = tetos.get(num_comp, 200)
-            nota = min(comp["nota"], teto)
+            nota_base = calibrar_nota_competencia(num_comp, comp["nota"]) if calibrar_escala else comp["nota"]
+            nota = min(nota_base, teto)
             justificativa = (
                 "Competência 5 zerada por violação aos direitos humanos."
                 if (num_comp == 5 and teto == 0 and triagem and triagem.get("violacao_direitos_humanos"))
@@ -236,6 +239,12 @@ class EnemBanca:
                     "justificativa": justificativa,
                 }
             )
+
+        comp_c2_final = next((c for c in competencias_finais if c["competencia"] == 2), None)
+        comp_c3_final = next((c for c in competencias_finais if c["competencia"] == 3), None)
+        if comp_c2_final and comp_c3_final and comp_c2_final["nota"] <= 40 and comp_c3_final["nota"] > 80:
+            comp_c3_final["nota"] = 80
+            comp_c3_final["justificativa"] += " [Acoplamento INEP C2<=40: teto C3=80]"
 
         return {
             "competencias": competencias_finais,

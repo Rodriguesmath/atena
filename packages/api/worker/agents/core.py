@@ -7,7 +7,7 @@ from typing import Any
 from shared.config import settings
 from shared.schemas import AvaliacaoBancaCompleta, AvaliacaoEspecialista
 
-from .prompts import PROMPT_RERANKER_ENEM, PROMPTS_POR_COMPETENCIA
+from .prompts import PROMPT_ARBITRO_ENEM, PROMPT_RERANKER_ENEM, PROMPTS_POR_COMPETENCIA
 from .providers import llm_router
 
 logger = logging.getLogger(__name__)
@@ -132,4 +132,49 @@ async def executar_reranking_enem_async(
 
     data["nota_final"] = sum(c["nota"] for c in data["competencias"])
     data["id_corretor"] = "Reranker ENEM"
+    return data
+
+
+async def executar_arbitro_enem_async(
+    texto_redacao: str,
+    tema: str,
+    avaliacao_1: dict[str, Any],
+    avaliacao_2: dict[str, Any],
+    rag_context: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """3º Corretor condicional (Árbitro INEP): desempata discrepâncias >100 total ou >80 por competência."""
+    metricas_texto = _extrair_metricas_superficie(texto_redacao)
+    rag_com_metricas: dict[str, Any] = (
+        {**rag_context, "metricas_texto": metricas_texto}
+        if rag_context
+        else {"metricas_texto": metricas_texto}
+    )
+
+    def _resumo_corretor(av: dict[str, Any]) -> list[dict[str, Any]]:
+        return [
+            {
+                "competencia": c.get("competencia"),
+                "nota": c.get("nota"),
+                "justificativa": str(c.get("justificativa", ""))[:260],
+            }
+            for c in sorted(av.get("competencias", []), key=lambda x: x.get("competencia", 0))
+        ]
+
+    resultado = await llm_router.ainvoke_structured(
+        prompt=PROMPT_ARBITRO_ENEM,
+        schema=AvaliacaoBancaCompleta,
+        payload={
+            "tema": tema,
+            "redacao": texto_redacao,
+            "corretor_1_json": json.dumps(_resumo_corretor(avaliacao_1), ensure_ascii=False),
+            "corretor_2_json": json.dumps(_resumo_corretor(avaliacao_2), ensure_ascii=False),
+            "rag_context_json": json.dumps(rag_com_metricas, ensure_ascii=False),
+        },
+        temperature=TEMP_RERANKER,
+        model_override=settings.LLM_ARBITER_MODEL or settings.LLM_RERANKER_MODEL,
+    )
+    data = resultado.model_dump()
+    data["competencias"].sort(key=lambda c: c["competencia"])
+    data["nota_final"] = sum(c["nota"] for c in data["competencias"])
+    data["id_corretor"] = "Árbitro INEP (3º Corretor)"
     return data

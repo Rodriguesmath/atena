@@ -2,6 +2,7 @@ import asyncio
 import logging
 
 from agents.core import (
+    executar_arbitro_enem_async,
     executar_banca_especialistas_async,
     executar_reranking_enem_async,
 )
@@ -71,15 +72,38 @@ async def _fluxo_correcao_async(
             redacao.texto_redacao, redacao.tema, especialistas, rag_context=rag_context
         )
 
-        # Estágio 3: Consolidação em 2 corretores (Especialistas C1-C5 + Reranker Pairwise RAG)
-        # Média em múltiplos de 20 conforme espelho oficial do ENEM + calibração ordinal C1-C4
-        resultado_final = banca.consolidar(
-            avaliacao_especialistas,
-            reranked,
-            triagem,
-            calibrar_escala=settings.ENABLE_ORDINAL_CALIBRATION,
-        )
-        resultado_final["fonte_resultado"] = "Banca ENEM (5 Especialistas + Reranker Pairwise RAG)"
+        # Estágio 3: Verificação oficial de discrepância INEP (>100 total ou >80 em qualquer competência)
+        if banca.verificar_discrepancia(avaliacao_especialistas, reranked):
+            logger.info(
+                "Discrepância detectada na redação ID %s (%s vs %s); acionando 3º Corretor (Árbitro INEP).",
+                redacao_id,
+                avaliacao_especialistas["nota_final"],
+                reranked["nota_final"],
+            )
+            arbitro = await executar_arbitro_enem_async(
+                redacao.texto_redacao,
+                redacao.tema,
+                avaliacao_especialistas,
+                reranked,
+                rag_context=rag_context,
+            )
+            resultado_final = banca.aplicar_arbitragem(
+                avaliacao_especialistas,
+                reranked,
+                arbitro,
+                triagem,
+                calibrar_escala=settings.ENABLE_ORDINAL_CALIBRATION,
+            )
+            resultado_final["fonte_resultado"] = "Banca ENEM + Árbitro Condicional (3º Corretor INEP)"
+        else:
+            # Consolidação em 2 corretores (Especialistas C1-C5 + Reranker Pairwise RAG)
+            resultado_final = banca.consolidar(
+                avaliacao_especialistas,
+                reranked,
+                triagem,
+                calibrar_escala=settings.ENABLE_ORDINAL_CALIBRATION,
+            )
+            resultado_final["fonte_resultado"] = "Banca ENEM (5 Especialistas + Reranker Pairwise RAG)"
 
         redacao.resultado_json = resultado_final
         redacao.status = RedacaoStatusEnum.CONCLUIDO
