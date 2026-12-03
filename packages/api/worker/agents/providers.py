@@ -107,10 +107,13 @@ class GoogleGeminiProvider:
         if json_mode:
             kwargs["response_mime_type"] = "application/json"
 
+        is_vertex_express = bool(self.api_key and self.api_key.strip().startswith("AQ."))
+
         return ChatGoogleGenerativeAI(
             model=self.model,
             temperature=temperature,
             google_api_key=self.api_key,
+            vertexai=is_vertex_express,
             max_output_tokens=4096,
             timeout=60.0,
             model_kwargs=kwargs,
